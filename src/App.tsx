@@ -388,13 +388,6 @@ export default function App() {
     }
   }
 
-  function closeScanner() {
-    void stopScanner();
-    setScannerOpen(false);
-    setScanMode(null);
-    setScannerMessage('Halakan kamera pada kod QR.');
-  }
-
   function openScanner(mode: Exclude<ScanMode, null>) {
     setScanMode(mode);
     setScannerOpen(true);

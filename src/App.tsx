@@ -271,13 +271,13 @@ export default function App() {
   const [checkedBook, setCheckedBook] = useState<Book | null>(null);
   const [dueDate, setDueDate] = useState(todayPlus(7));
   const [submitting, setSubmitting] = useState(false);
-  const [syncing] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [registerForm, setRegisterForm] = useState({ bookCode: '', title: '', author: '', collectionType: 'Buku Cerita', category: '', language: 'Bahasa Melayu', shelf: '', synopsis: '' });
   const [lastRegisteredBookCode, setLastRegisteredBookCode] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState<string>(readLocalJson(CACHE_KEYS.lastSync, ''));
-  const [scanMode] = useState<ScanMode>(null);
-  const [scannerOpen] = useState(false);
-  const [scannerMessage] = useState('Halakan kamera pada kod QR.');
+  const [scanMode, setScanMode] = useState<ScanMode>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerMessage, setScannerMessage] = useState('Halakan kamera pada kod QR.');
 
   const booted = useRef(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
@@ -395,54 +395,40 @@ export default function App() {
     setScannerMessage('Halakan kamera pada kod QR.');
   }
 
-  async function openScanner(mode: Exclude<ScanMode, null>) {
-  setScanMode(mode);
-  setScannerOpen(true);
-  setScannerMessage('Membuka kamera...');
-  lastScanRef.current = '';
+  function openScanner(mode: Exclude<ScanMode, null>) {
+    setScanMode(mode);
+    setScannerOpen(true);
+    setScannerMessage('Membuka kamera...');
+    lastScanRef.current = '';
 
-  window.setTimeout(async () => {
-    try {
-      await stopScanner();
+    window.setTimeout(async () => {
+      try {
+        await stopScanner();
+        const scanner = new Html5Qrcode(SCANNER_REGION_ID);
+        scannerRef.current = scanner;
 
-      const scanner = new Html5Qrcode(SCANNER_REGION_ID);
-      scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: 'environment' },
+          {
+            fps: 10,
+            qrbox: { width: 240, height: 240 },
+            aspectRatio: 1,
+          },
+          (decodedText) => {
+            applyScannedValue(mode, decodedText);
+          },
+          () => {
+            // abaikan scan yang belum berjaya
+          },
+        );
 
-      const cameras = await Html5Qrcode.getCameras();
-
-      if (!cameras || cameras.length === 0) {
-        throw new Error('Tiada kamera ditemui pada peranti ini.');
+        setScannerMessage('Halakan kamera pada kod QR.');
+      } catch (error) {
+        setScannerMessage('Kamera tidak dapat dimulakan. Gunakan input manual.');
+        setNotice('Kamera tidak dapat diakses: ' + getErrorMessage(error));
       }
-
-      const backCamera =
-        cameras.find((cam) =>
-          /back|rear|environment|belakang/i.test(cam.label || ''),
-        ) || cameras[cameras.length - 1];
-
-      await scanner.start(
-        backCamera.id,
-        {
-          fps: 10,
-          qrbox: { width: 240, height: 240 },
-          aspectRatio: 1,
-        },
-        (decodedText) => {
-          applyScannedCode(mode, decodedText);
-        },
-        () => {
-          // abaikan scan yang belum berjaya
-        },
-      );
-
-      setScannerMessage(
-        `Halakan kamera pada kod QR. Kamera digunakan: ${backCamera.label || 'kamera utama'}`,
-      );
-    } catch (error) {
-      setScannerMessage('Kamera tidak dapat dimulakan. Gunakan input manual.');
-      setNotice('Kamera tidak dapat diakses: ' + getErrorMessage(error));
-    }
-  }, 80);
-}
+    }, 80);
+  }
 
   function closeScanner() {
     stopScanner();
